@@ -68,6 +68,7 @@
       { label: 'Notepad', icon: '📝', action: () => openApp('notepad') },
       { label: 'Calculator', icon: '🔢', action: () => openApp('calculator') },
       { label: 'Minesweeper', icon: '💣', action: () => openApp('minesweeper') },
+      { label: 'Internet Explorer', icon: '🌐', action: () => openApp('browser') },
     ];
 
     const container = qs('#desktop-icons');
@@ -527,6 +528,7 @@
               { label: 'Notepad', icon: '📝', action: () => { toggleStartMenu(false); openApp('notepad'); } },
               { label: 'Calculator', icon: '🔢', action: () => { toggleStartMenu(false); openApp('calculator'); } },
               { label: 'Minesweeper', icon: '💣', action: () => { toggleStartMenu(false); openApp('minesweeper'); } },
+              { label: 'Internet Explorer', icon: '🌐', action: () => { toggleStartMenu(false); openApp('browser'); } },
             ]
           },
         ]
@@ -665,6 +667,7 @@
       case 'calculator': return openCalculator();
       case 'mycomputer': return openMyComputer();
       case 'minesweeper': return openMinesweeper();
+      case 'browser': return openBrowser();
     }
   }
 
@@ -1138,6 +1141,177 @@
         });
 
         render();
+      },
+    });
+  }
+
+  // ---- INTERNET EXPLORER (BROWSER) ----
+  function openBrowser() {
+    let currentUrl = 'https://google.com';
+    let history = [];
+    let historyIdx = -1;
+
+    const menus = [
+      { label: 'File', items: [
+        { label: 'Open...', shortcut: 'Ctrl+O', action: () => {
+          const url = prompt('Enter URL:', currentUrl);
+          if (url) navigateTo(url);
+        }},
+        { type: 'divider' },
+        { label: 'Close', action: () => { closeWindow(winId); } },
+      ]},
+      { label: 'View', items: [
+        { label: 'Stop', shortcut: 'Esc', action: () => stopLoad() },
+        { label: 'Refresh', shortcut: 'F5', action: () => navigateTo(currentUrl) },
+        { type: 'divider' },
+        { label: 'Full Screen', action: () => maximizeWindow(winId) },
+      ]},
+      { label: 'Favorites', items: [
+        { label: 'Google', action: () => navigateTo('https://google.com') },
+        { label: 'GitHub', action: () => navigateTo('https://github.com') },
+        { label: 'Wikipedia', action: () => navigateTo('https://wikipedia.org') },
+      ]},
+      { label: 'Help', items: [
+        { label: 'About Internet Explorer', action: showAbout },
+      ]},
+    ];
+
+    function navigateTo(url) {
+      if (!url.startsWith('http://') && !url.startsWith('https://')) {
+        url = 'https://' + url;
+      }
+      currentUrl = url;
+      const iframe = qs(`#ie-${winId}-iframe`);
+      const addr = qs(`#ie-${winId}-addr`);
+      if (addr) addr.value = url;
+      if (iframe) {
+        iframe.src = url;
+        const status = qs(`#ie-${winId}-status`);
+        if (status) status.textContent = 'Opening page...';
+      }
+      // Add to history (truncate forward history first)
+      history = history.slice(0, historyIdx + 1);
+      history.push(url);
+      historyIdx = history.length - 1;
+      updateNavButtons();
+    }
+
+    function stopLoad() {
+      const iframe = qs(`#ie-${winId}-iframe`);
+      if (iframe) iframe.src = iframe.src; // Stop loading
+      const status = qs(`#ie-${winId}-status`);
+      if (status) status.textContent = 'Done';
+    }
+
+    function goBack() {
+      if (historyIdx > 0) {
+        historyIdx--;
+        const url = history[historyIdx];
+        currentUrl = url;
+        const iframe = qs(`#ie-${winId}-iframe`);
+        const addr = qs(`#ie-${winId}-addr`);
+        if (addr) addr.value = url;
+        if (iframe) iframe.src = url;
+        updateNavButtons();
+      }
+    }
+
+    function goForward() {
+      if (historyIdx < history.length - 1) {
+        historyIdx++;
+        const url = history[historyIdx];
+        currentUrl = url;
+        const iframe = qs(`#ie-${winId}-iframe`);
+        const addr = qs(`#ie-${winId}-addr`);
+        if (addr) addr.value = url;
+        if (iframe) iframe.src = url;
+        updateNavButtons();
+      }
+    }
+
+    function updateNavButtons() {
+      const back = qs(`#ie-${winId}-back`);
+      const fwd = qs(`#ie-${winId}-fwd`);
+      if (back) back.style.opacity = historyIdx > 0 ? '1' : '0.4';
+      if (fwd) fwd.style.opacity = historyIdx < history.length - 1 ? '1' : '0.4';
+    }
+
+    const toolbarHTML = `
+      <div style="display:flex;align-items:center;gap:2px;padding:2px 4px;background:var(--bg-window);border-bottom:1px solid var(--border-shadow);">
+        <button class="ie-btn" id="ie-${0}-back" data-action="back" title="Back" style="font-size:14px;padding:1px 6px;">←</button>
+        <button class="ie-btn" id="ie-${0}-fwd" data-action="forward" title="Forward" style="font-size:14px;padding:1px 6px;">→</button>
+        <button class="ie-btn" data-action="stop" title="Stop" style="font-size:12px;padding:1px 6px;">✕</button>
+        <button class="ie-btn" data-action="refresh" title="Refresh" style="font-size:14px;padding:1px 6px;">↻</button>
+        <button class="ie-btn" data-action="home" title="Home" style="font-size:14px;padding:1px 6px;">🏠</button>
+        <span style="margin:0 4px;font-size:11px;white-space:nowrap;">Address:</span>
+        <input type="text" id="ie-${0}-addr" value="https://google.com"
+          style="flex:1;font-family:'Courier New',monospace;font-size:11px;border:2px solid;border-color:var(--border-darkshadow) var(--border-raise) var(--border-raise) var(--border-darkshadow);padding:1px 3px;outline:none;">
+      </div>
+    `;
+
+    let winId;
+    winId = createWindow({
+      title: 'Internet Explorer',
+      icon: '🌐',
+      width: 800, height: 520,
+      menus,
+      content: toolbarHTML + `<iframe id="ie-${0}-iframe" src="about:blank"
+        style="width:100%;flex:1;border:none;background:#FFFFFF;"></iframe>`,
+      sunken: false,
+      statusbar: '<span id="ie-' + 0 + '-status">Done</span>',
+      oncreate(id) {
+        const win = getWindow(id);
+        if (!win) return;
+        const winId = id;
+
+        // Fix IDs
+        const addr = qs('.window-content input', win.el);
+        const iframe = qs('.window-content iframe', win.el);
+        const back = qs('.ie-btn[data-action="back"]', win.el);
+        const fwd = qs('.ie-btn[data-action="forward"]', win.el);
+        const stop = qs('.ie-btn[data-action="stop"]', win.el);
+        const refresh = qs('.ie-btn[data-action="refresh"]', win.el);
+        const home = qs('.ie-btn[data-action="home"]', win.el);
+        const status = qs('.window-statusbar span', win.el);
+
+        if (addr) addr.id = `ie-${winId}-addr`;
+        if (iframe) iframe.id = `ie-${winId}-iframe`;
+        if (back) back.id = `ie-${winId}-back`;
+        if (fwd) fwd.id = `ie-${winId}-fwd`;
+        if (status) status.id = `ie-${winId}-status`;
+
+        // Navigate on Enter in address bar
+        if (addr) {
+          on(addr, 'keydown', (e) => {
+            if (e.key === 'Enter') {
+              navigateTo(addr.value);
+            }
+          });
+        }
+
+        // Toolbar buttons
+        if (back) on(back, 'click', goBack);
+        if (fwd) on(fwd, 'click', goForward);
+        if (stop) on(stop, 'click', stopLoad);
+        if (refresh) on(refresh, 'click', () => navigateTo(currentUrl));
+        if (home) on(home, 'click', () => navigateTo('https://google.com'));
+
+        // Iframe load events
+        if (iframe) {
+          on(iframe, 'load', () => {
+            if (status) status.textContent = 'Done';
+            updateNavButtons();
+          });
+          on(iframe, 'error', () => {
+            if (status) status.textContent = 'Error loading page';
+          });
+        }
+
+        // Navigate to home on first load
+        // Use a small delay to ensure iframe is ready
+        setTimeout(() => {
+          navigateTo('https://google.com');
+        }, 100);
       },
     });
   }
