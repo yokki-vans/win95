@@ -477,6 +477,44 @@
   }
 
   function initStartMenu() {
+    const container = qs('#start-menu-items');
+
+    // Recursively build menu items
+    function buildItem(item, containerEl) {
+      if (item.type === 'divider') {
+        const d = document.createElement('div');
+        d.className = 'start-menu-divider';
+        containerEl.appendChild(d);
+        return;
+      }
+
+      const el = document.createElement('div');
+      el.className = 'start-menu-item';
+      if (item.disabled) el.style.color = 'var(--text-disabled)';
+      el.innerHTML = `<span class="item-icon">${item.icon || '📄'}</span><span>${item.label}</span>`;
+      if (item.submenu) {
+        el.innerHTML += '<span style="margin-left:auto;">▸</span>';
+      }
+      if (!item.disabled && item.action) {
+        on(el, 'click', (e) => { prevent(e); item.action(); });
+      }
+
+      if (item.submenu) {
+        const sub = document.createElement('div');
+        sub.className = 'start-menu-item-submenu';
+        sub.style.cssText = 'display:none;position:absolute;left:100%;top:0;background:var(--bg-window);border:2px solid;border-color:var(--border-raise) var(--border-darkshadow) var(--border-darkshadow) var(--border-raise);min-width:160px;padding:2px;z-index:9600;';
+        el.style.position = 'relative';
+        el.appendChild(sub);
+
+        item.submenu.forEach(si => buildItem(si, sub));
+
+        on(el, 'mouseenter', () => { sub.style.display = 'block'; });
+        on(el, 'mouseleave', () => { sub.style.display = 'none'; });
+      }
+
+      containerEl.appendChild(el);
+    }
+
     const items = [
       {
         label: 'Programs',
@@ -503,31 +541,7 @@
       { label: 'Shut Down...', icon: '⏻', action: () => { toggleStartMenu(false); showShutdownDialog(); } },
     ];
 
-    const container = qs('#start-menu-items');
-    items.forEach(item => {
-      if (item.type === 'divider') {
-        const d = document.createElement('div');
-        d.className = 'start-menu-divider';
-        container.appendChild(d);
-      } else {
-        const el = document.createElement('div');
-        el.className = 'start-menu-item';
-        if (item.disabled) el.style.color = 'var(--text-disabled)';
-        el.innerHTML = `<span class="item-icon">${item.icon || '📄'}</span><span>${item.label}</span>`;
-        if (item.submenu) {
-          el.innerHTML += '<span style="margin-left:auto;">▸</span>';
-        }
-        if (!item.disabled && item.action) {
-          on(el, 'click', (e) => { prevent(e); item.action(); });
-        }
-        container.appendChild(el);
-
-        // Submenu support (simplified - just show sub-items inline on hover)
-        if (item.submenu) {
-          // For now, we'll just add the submenu items to the main list
-        }
-      }
-    });
+    items.forEach(item => buildItem(item, container));
 
     // Start button
     on(qs('#start-btn'), 'click', (e) => {
@@ -747,7 +761,9 @@
     let newNumber = true;
 
     const updateDisplay = () => {
-      const d = qs(`#calc-${winId} .calc-display`);
+      const w = getWindow(winId);
+      if (!w) return;
+      const d = qs('.calc-display', w.el);
       if (d) d.textContent = display;
     };
 
@@ -823,8 +839,10 @@
       `,
       sunken: false,
       oncreate(id) {
+        const win = getWindow(id);
+        if (!win) return;
         const winId = id;
-        qsa(`#calc-${winId} .calc-btn`).forEach(btn => {
+        qsa('.calc-btn', win.el).forEach(btn => {
           on(btn, 'click', () => pressBtn(btn.dataset.val));
         });
         // Keyboard support
@@ -899,9 +917,11 @@
       content: contentHTML,
       sunken: false,
       oncreate(id) {
-        qsa(`#mc-${id} .mc-item`).forEach(item => {
+        const win = getWindow(id);
+        if (!win) return;
+        qsa('.mc-item', win.el).forEach(item => {
           on(item, 'click', () => {
-            qsa(`#mc-${id} .mc-item`).forEach(i => i.classList.remove('active'));
+            qsa('.mc-item', win.el).forEach(i => i.classList.remove('active'));
             item.classList.add('active');
           });
           on(item, 'dblclick', () => {
